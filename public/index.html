@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Secure Chat</title><meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; padding: 24px 16px; max-width: 600px;
+           font-family: "Segoe UI", Arial, sans-serif; background: #eef2f7; color: #1f2937; }
+    h2 { margin: 0 0 16px; padding: 16px; text-align: center;
+         background: #2563eb; color: #fff; border-radius: 10px; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; padding: 10px 12px; font-size: 15px;
+            border: 1px solid #cbd5e1; border-radius: 8px; }
+    input:focus { outline: 2px solid #2563eb; border-color: transparent; }
+    button { padding: 10px 18px; font-size: 15px; border: 0; border-radius: 8px;
+             background: #2563eb; color: #fff; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    #log { height: 360px; overflow-y: auto; margin: 16px 0; padding: 12px;
+           list-style: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; }
+    #log li { width: fit-content; max-width: 100%; margin-bottom: 8px; padding: 8px 12px;
+              background: #e0e7ff; border-radius: 8px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h2>Secure Chat</h2>
+  <form id="join">
+    <input id="token" placeholder="Paste JWT from login" size="50" required>
+    <button>Connect</button>
+  </form>
+  <ul id="log"></ul>
+  <form id="send">
+    <input id="text" placeholder="Message" maxlength="500" required>
+    <button>Send</button>
+  </form>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let socket;
+    const add = (line) => {
+      const li = document.createElement('li');
+      li.textContent = line; // textContent prevents XSS
+      $('log').appendChild(li);
+      $('log').scrollTop = $('log').scrollHeight;
+    };
+    $('join').onsubmit = (e) => {
+      e.preventDefault();
+      if (socket) socket.disconnect();
+      socket = io({ auth: { token: $('token').value.trim() }, forceNew: true });
+      socket.on('connect', () => add('Connected'));
+      socket.on('connect_error', (err) => add('Error: ' + err.message));
+      socket.on('system', add);
+      socket.on('message', (m) => add(m.from + ': ' + m.text));
+    };
+    $('send').onsubmit = (e) => {
+      e.preventDefault();
+      if (!socket || !socket.connected) return add('Connect first');
+      socket.emit('message', $('text').value);
+      $('text').value = '';
+    };
+  </script>
+</body>
+</html>
